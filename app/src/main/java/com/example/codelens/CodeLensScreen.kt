@@ -1,4 +1,4 @@
-ï»¿package com.example.codelens
+package com.example.codelens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -161,7 +161,7 @@ fun CodeLensScreen() {
                     )
                     report.findings.forEach { finding ->
                         Text(
-                            text = "â€¢ $finding",
+                            text = "• $finding",
                             color = Color(0xFFFDE68A),
                             fontSize = 13.sp
                         )
@@ -212,7 +212,7 @@ private fun buildCodeLensReport(
     if (code.isBlank()) {
         return CodeLensReport(
             queryLabel = cleanQuery,
-            queryAnswer = "Code empty hai â€” pehle snippet paste karo ya 'Sample' dabao.",
+            queryAnswer = "Code empty hai — pehle snippet paste karo ya 'Sample' dabao.",
             summaryLine = "0 lines analyzed",
             findings = emptyList(),
             diagramSteps = listOf("Start", "No Code Found", "End")
@@ -220,7 +220,7 @@ private fun buildCodeLensReport(
     }
 
     val analyzerNotes = runCatching {
-        listOf(analyzer.analyze(code).toString().take(180))
+        listOf(analyzer.analyze(code, "kotlin").toString().take(180))
     }.getOrDefault(emptyList())
 
     val lines = code.lines()
