@@ -1,0 +1,533 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeLens — Multi-Language Code Visualizer</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111b2e;
+      --panel-2: #16233b;
+      --border: #25385a;
+      --text: #e6eefc;
+      --muted: #93a6c7;
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.18);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.18);
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--green)); }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .lang-tabs { display: flex; gap: 6px; }
+    .lang-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .lang-btn.active {
+      background: var(--blue-soft);
+      color: #93c5fd;
+      border-color: var(--blue);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      padding: 16px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 14px;
+      color: #93c5fd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .code-lines {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: #080e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 290px;
+    }
+    .code-line {
+      display: grid;
+      grid-template-columns: 38px 1fr auto;
+      gap: 10px;
+      padding: 5px 10px;
+      align-items: center;
+      border-left: 3px solid transparent;
+    }
+    .code-line.active {
+      background: var(--blue-soft);
+      border-left-color: var(--blue);
+    }
+    .ln { color: var(--muted); user-select: none; }
+    .lint { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .ds-wrap { position: relative; padding-top: 28px; }
+    .pointer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 64px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      transition: transform 0.35s ease;
+    }
+    .boxes { display: flex; gap: 10px; flex-wrap: wrap; }
+    .box {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--panel-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.25s ease;
+    }
+    .box.done { border-color: var(--green); background: var(--green-soft); }
+    .box.curr { border-color: var(--blue); background: var(--blue-soft); transform: translateY(-4px); }
+    .box small { font-size: 10px; color: var(--muted); }
+    .mem-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .mem-box {
+      background: #080e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .calc-box {
+      background: linear-gradient(135deg, var(--blue-soft), var(--green-soft));
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .calc-expr { font-size: 15px; color: var(--muted); }
+    .calc-total { font-size: 30px; font-weight: 800; color: #6ee7b7; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: #93c5fd; background: var(--panel-2); }
+    tr.active { background: var(--blue-soft); }
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 150px;
+      padding: 10px;
+      background: #080e1a;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; }
+    .bar { width: 100%; border-radius: 6px 6px 0 0; background: var(--green); transition: height 0.35s ease; min-height: 4px; }
+    .bar.curr { background: var(--blue); }
+    .console {
+      background: #050912;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, monospace;
+      font-size: 12.5px;
+      color: #6ee7b7;
+      min-height: 110px;
+      white-space: pre-wrap;
+    }
+    .controls {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 30;
+    }
+    .btn-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.sec { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .progress-wrap { flex: 1; min-width: 180px; display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    progress { flex: 1; height: 8px; accent-color: var(--green); }
+    svg .node { fill: #16233b; stroke: #3b82f6; stroke-width: 2; }
+    svg .node.active { fill: rgba(16, 185, 129, 0.25); stroke: #10b981; stroke-width: 3; }
+    svg text { fill: #e6eefc; font-size: 11px; text-anchor: middle; dominant-baseline: middle; }
+    svg .edge { stroke: #64748b; stroke-width: 2; fill: none; }
+    svg .loop-edge { stroke: #10b981; stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>CodeLens Studio</span>
+      <span class="badge">Trace-Driven Demo • Offline Ready</span>
+    </div>
+    <div class="lang-tabs" id="langTabs"></div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h3>1. Code Editor &amp; Highlights <span id="stepLabel">Step 1 / 12</span></h3>
+      <div class="code-lines" id="codeEditor"></div>
+    </section>
+
+    <section class="card">
+      <h3>2 &amp; 4. Data Structure + Pointer (items)</h3>
+      <div class="ds-wrap">
+        <div class="pointer" id="pointer">▼ idx 0</div>
+        <div class="boxes" id="dsBoxes"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>3. Memory Visualization</h3>
+      <div class="mem-row">
+        <div class="mem-box" id="stackFrame"></div>
+        <div class="mem-box" id="heapFrame"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>5. Live Calculation</h3>
+      <div class="calc-box">
+        <div class="calc-expr" id="calcExpr">Ready</div>
+        <div class="calc-total" id="calcTotal">total = 0</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>6. Variable Tracking</h3>
+      <table>
+        <thead><tr><th>Var</th><th>Prev</th><th>Curr</th><th>Step</th></tr></thead>
+        <tbody id="varRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>7. Total Growth Chart</h3>
+      <div class="bars" id="growthBars"></div>
+    </section>
+
+    <section class="card">
+      <h3>8. Dynamic Flowchart (SVG)</h3>
+      <svg viewBox="0 0 360 220" width="100%" height="210">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#93c5fd" />
+          </marker>
+        </defs>
+        <rect id="n-start" class="node" x="115" y="8" width="130" height="28" rx="6" />
+        <text x="180" y="22">Start / Call</text>
+        <line class="edge" x1="180" y1="36" x2="180" y2="54" marker-end="url(#arrow)" />
+
+        <rect id="n-init" class="node" x="115" y="54" width="130" height="28" rx="6" />
+        <text x="180" y="68">total = 0</text>
+        <line class="edge" x1="180" y1="82" x2="180" y2="100" marker-end="url(#arrow)" />
+
+        <rect id="n-loop" class="node" x="115" y="100" width="130" height="28" rx="6" />
+        <text x="180" y="114">Loop Condition</text>
+        <line class="edge" x1="180" y1="128" x2="180" y2="146" marker-end="url(#arrow)" />
+
+        <rect id="n-calc" class="node" x="115" y="146" width="130" height="28" rx="6" />
+        <text x="180" y="160">total += item</text>
+        <path class="loop-edge" d="M 245 160 L 315 160 L 315 114 L 247 114" marker-end="url(#arrow)" />
+
+        <rect id="n-ret" class="node" x="115" y="186" width="130" height="28" rx="6" />
+        <text x="180" y="200">Return &amp; Print</text>
+      </svg>
+    </section>
+
+    <section class="card">
+      <h3>9. Console Output</h3>
+      <div class="console" id="consoleOut"></div>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+      <h3>10. Dry Run Table</h3>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr><th>Step</th><th>Line</th><th>Item</th><th>Prev Total</th><th>Calculation</th><th>Updated Total</th></tr>
+          </thead>
+          <tbody id="dryRunBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="controls">
+    <div class="btn-group">
+      <button id="playBtn">Play</button>
+      <button class="sec" id="pauseBtn">Pause</button>
+      <button class="sec" id="prevBtn">Prev</button>
+      <button class="sec" id="nextBtn">Next</button>
+      <button class="sec" id="resetBtn">Reset</button>
+    </div>
+    <div class="progress-wrap">
+      <progress id="progressBar" max="12" value="1"></progress>
+      <label>Speed: <input id="speedRange" type="range" min="300" max="1800" step="100" value="900" /></label>
+    </div>
+  </div>
+
+  <script>
+    const LANGS = {
+      python: {
+        label: "Python",
+        cmd: "$ python3 main.py",
+        heapTag: "Heap • list @0x7f1a",
+        lines: [
+          "def calculate_total(items):",
+          "    # TODO: add tax calculation",
+          "    total = 0",
+          "    for item in items:",
+          "        total += item",
+          "    very_long_debug_label = \"this line is intentionally kept longer than one hundred and twenty characters just to trigger the line-length check\"",
+          "    return total",
+          "print(calculate_total([10, 20, 30]))"
+        ],
+        lint: { 2: "TODO", 6: ">120 chars" }
+      },
+      java: {
+        label: "Java",
+        cmd: "$ java Main",
+        heapTag: "JVM Heap • int[] @0x4a10",
+        lines: [
+          "static int calculateTotal(int[] items) {",
+          "    // TODO: add tax calculation",
+          "    int total = 0;",
+          "    for (int item : items) {",
+          "        total += item;",
+          "    }",
+          "    return total;",
+          "} System.out.println(calculateTotal(new int[]{10,20,30}));"
+        ],
+        lint: { 2: "TODO", 8: ">120 chars" }
+      },
+      c: {
+        label: "C",
+        cmd: "$ ./main",
+        heapTag: "Stack/Data • int[3] @0x10a0",
+        lines: [
+          "int calculate_total(int items[], int n) {",
+          "    // TODO: add tax calculation",
+          "    int total = 0;",
+          "    for (int i = 0; i < n; i++) {",
+          "        total += items[i];",
+          "    }",
+          "    return total;",
+          "} printf(\"%d\\n\", calculate_total(arr, 3));"
+        ],
+        lint: { 2: "TODO" }
+      },
+      cpp: {
+        label: "C++",
+        cmd: "$ ./main",
+        heapTag: "Heap • vector<int> @0x9c20",
+        lines: [
+          "int calculateTotal(const vector<int>& items) {",
+          "    // TODO: add tax calculation",
+          "    int total = 0;",
+          "    for (int item : items) {",
+          "        total += item;",
+          "    }",
+          "    return total;",
+          "} cout << calculateTotal({10, 20, 30}) << endl;"
+        ],
+        lint: { 2: "TODO" }
+      }
+    };
+
+    const TRACE = [
+      { step: 1, line: 8, node: "n-start", idx: -1, done: [], item: "-", prev: 0, expr: "Call calculate_total([10, 20, 30])", total: 0, console: "" },
+      { step: 2, line: 3, node: "n-init",  idx: -1, done: [], item: "-", prev: 0, expr: "Initialize total = 0", total: 0, console: "" },
+      { step: 3, line: 4, node: "n-loop",  idx: 0,  done: [], item: 10,  prev: 0, expr: "Loop check: item = 10", total: 0, console: "" },
+      { step: 4, line: 5, node: "n-calc",  idx: 0,  done: [0], item: 10, prev: 0, expr: "0 + 10 = 10", total: 10, console: "" },
+      { step: 5, line: 4, node: "n-loop",  idx: 1,  done: [0], item: 20, prev: 10, expr: "Loop check: item = 20", total: 10, console: "" },
+      { step: 6, line: 5, node: "n-calc",  idx: 1,  done: [0,1], item: 20, prev: 10, expr: "10 + 20 = 30", total: 30, console: "" },
+      { step: 7, line: 4, node: "n-loop",  idx: 2,  done: [0,1], item: 30, prev: 30, expr: "Loop check: item = 30", total: 30, console: "" },
+      { step: 8, line: 5, node: "n-calc",  idx: 2,  done: [0,1,2], item: 30, prev: 30, expr: "30 + 30 = 60", total: 60, console: "" },
+      { step: 9, line: 4, node: "n-loop",  idx: -1, done: [0,1,2], item: "-", prev: 60, expr: "Loop ends", total: 60, console: "" },
+      { step: 10, line: 6, node: "n-init", idx: -1, done: [0,1,2], item: "-", prev: 60, expr: "Debug check logged", total: 60, console: "" },
+      { step: 11, line: 7, node: "n-ret", idx: -1, done: [0,1,2], item: "-", prev: 60, expr: "return 60", total: 60, console: "" },
+      { step: 12, line: 8, node: "n-ret", idx: -1, done: [0,1,2], item: "-", prev: 60, expr: "print(60)", total: 60, console: "60" }
+    ];
+
+    const ITEMS = [10, 20, 30];
+    let currentLang = "python";
+    let stepIndex = 0;
+    let timer = null;
+
+    function renderLangTabs() {
+      const wrap = document.getElementById("langTabs");
+      wrap.innerHTML = "";
+      Object.entries(LANGS).forEach(([key, cfg]) => {
+        const b = document.createElement("button");
+        b.className = "lang-btn" + (key === currentLang ? " active" : "");
+        b.textContent = cfg.label;
+        b.onclick = () => { currentLang = key; stepIndex = 0; stopTimer(); render(); };
+        wrap.appendChild(b);
+      });
+    }
+
+    function render() {
+      renderLangTabs();
+      const cfg = LANGS[currentLang];
+      const t = TRACE[stepIndex];
+
+      document.getElementById("stepLabel").textContent = `Step ${t.step} / ${TRACE.length}`;
+      document.getElementById("progressBar").value = t.step;
+
+      const editor = document.getElementById("codeEditor");
+      editor.innerHTML = cfg.lines.map((line, i) => {
+        const ln = i + 1;
+        const lint = cfg.lint[ln] ? `<span class="lint">${cfg.lint[ln]}</span>` : "";
+        return `<div class="code-line ${ln === t.line ? "active" : ""}">
+          <span class="ln">${ln}</span>
+          <span>${line.replace(/</g, "&lt;")}</span>
+          ${lint}
+        </div>`;
+      }).join("");
+
+      const pointer = document.getElementById("pointer");
+      if (t.idx >= 0) {
+        pointer.style.opacity = "1";
+        pointer.style.transform = `translateX(${t.idx * 74}px)`;
+        pointer.textContent = `▼ idx ${t.idx}`;
+      } else {
+        pointer.style.opacity = "0.25";
+        pointer.textContent = "—";
+      }
+
+      document.getElementById("dsBoxes").innerHTML = ITEMS.map((val, i) => {
+        const cls = i === t.idx ? "curr" : (t.done.includes(i) ? "done" : "");
+        return `<div class="box ${cls}"><strong>${val}</strong><small>[${i}]</small></div>`;
+      }).join("");
+
+      document.getElementById("stackFrame").innerHTML = `<strong>Stack Frame</strong><br>items → ref<br>item = ${t.item}<br>total = ${t.total}`;
+      document.getElementById("heapFrame").innerHTML = `<strong>${cfg.heapTag}</strong><br>[10, 20, 30]`;
+
+      document.getElementById("calcExpr").textContent = t.expr;
+      document.getElementById("calcTotal").textContent = `total = ${t.total}`;
+
+      document.getElementById("varRows").innerHTML = `
+        <tr><td>total</td><td>${t.prev}</td><td><strong>${t.total}</strong></td><td>#${t.step}</td></tr>
+        <tr><td>item</td><td>—</td><td><strong>${t.item}</strong></td><td>#${t.step}</td></tr>
+      `;
+
+      const maxVal = 60;
+      document.getElementById("growthBars").innerHTML = TRACE.slice(0, stepIndex + 1).map((s, idx) => {
+        const h = Math.max(6, Math.round((s.total / maxVal) * 115));
+        return `<div class="bar-col">
+          <div class="bar ${idx === stepIndex ? "curr" : ""}" style="height:${h}px"></div>
+          <small>#${s.step}</small>
+        </div>`;
+      }).join("");
+
+      document.querySelectorAll("svg .node").forEach(n => n.classList.remove("active"));
+      const activeNode = document.getElementById(t.node);
+      if (activeNode) activeNode.classList.add("active");
+
+      document.getElementById("consoleOut").textContent = `${cfg.cmd}\n${t.console ? ">>> " + t.console : "(waiting for output...)"}`;
+
+      document.getElementById("dryRunBody").innerHTML = TRACE.map((row, idx) => `
+        <tr class="${idx === stepIndex ? "active" : ""}">
+          <td>${row.step}</td>
+          <td>L${row.line}</td>
+          <td>${row.item}</td>
+          <td>${row.prev}</td>
+          <td>${row.expr}</td>
+          <td><strong>${row.total}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    function startTimer() {
+      stopTimer();
+      const delay = Number(document.getElementById("speedRange").value);
+      timer = setInterval(() => {
+        if (stepIndex < TRACE.length - 1) { stepIndex++; render(); }
+        else stopTimer();
+      }, delay);
+    }
+
+    document.getElementById("playBtn").onclick = startTimer;
+    document.getElementById("pauseBtn").onclick = stopTimer;
+    document.getElementById("prevBtn").onclick = () => { stopTimer(); if (stepIndex > 0) { stepIndex--; render(); } };
+    document.getElementById("nextBtn").onclick = () => { stopTimer(); if (stepIndex < TRACE.length - 1) { stepIndex++; render(); } };
+    document.getElementById("resetBtn").onclick = () => { stopTimer(); stepIndex = 0; render(); };
+
+    render();
+  </script>
+</body>
+</html>
