@@ -25,7 +25,7 @@ fun CodeLensScreen() {
     var userQuery by remember { mutableStateOf("") }
     var showResult by remember { mutableStateOf(false) }
 
-    val analyzer = remember { OfflineCodeAnalyzer() }
+    val analyzer = OfflineCodeAnalyzer
     val analysisResult by remember(codeInput, userQuery, showResult) {
         derivedStateOf {
             if (!showResult) null
@@ -205,7 +205,7 @@ private data class CodeLensReport(
 private fun buildCodeLensReport(
     code: String,
     query: String,
-    analyzer: OfflineCodeAnalyzer
+    analyzer: OfflineCodeAnalyzer = OfflineCodeAnalyzer
 ): CodeLensReport {
     val cleanQuery = query.trim().ifEmpty { "General code review" }
     val qLower = cleanQuery.lowercase()
