@@ -220,7 +220,7 @@ private fun buildCodeLensReport(
     }
 
     val analyzerNotes = runCatching {
-        listOf(analyzer.analyze(code, "kotlin").toString().take(180))
+        listOf(analyzer.analyze(code, SupportedLanguage.KOTLIN).toString().take(180))
     }.getOrDefault(emptyList())
 
     val lines = code.lines()
