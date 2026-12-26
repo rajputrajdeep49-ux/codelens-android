@@ -1,4 +1,5 @@
 package com.example.codelens
+import com.example.codelens.SupportedLanguage
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
